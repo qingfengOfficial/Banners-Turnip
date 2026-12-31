@@ -1,0 +1,130 @@
+name: Build Turnip A825 iQOO Z10 Turbo Pro (custom)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mesa_commit:
+        description: "Full 40-hex Mesa commit (default: the 2026-12-31 commit the A825 recipe was verified against)"
+        type: string
+        default: "44945d704522ab12da29e6ab039c437337e2ee10"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: a825-iqoo
+            out_zip: Turnip-A825-iQOO-Z10TURBOPRO-r1.zip
+            meta_name: "Turnip A825 · iQOO Z10 Turbo Pro (骁龙8s Gen4)"
+            meta_desc: "A825 (SM8735) Turnip for iQOO Z10 Turbo Pro / Android 16 (PocketNT). Mesa 44945d7 + Banners A8xx gen8 stack + A825 exact KGSL chip id, 32 KiB compute shared memory per MR 46716, dual chip-id tuning gate. Experimental, not tested on hardware."
+            extra_script: "patches/a825_entry.py:patches/a8xx_shared_mem.py:patches/a8xx_no_double_threadsize.py:patches/a850.py:patches/one/malu.py:patches/a8xx/kgsl_bo_reuse.py:patches/a825_iqoo_z10turbopro.py"
+          - variant: a825-iqoo-sysmem
+            out_zip: Turnip-A825-iQOO-Z10TURBOPRO-Sysmem-r1.zip
+            meta_name: "Turnip A825 · iQOO Z10 Turbo Pro · Sysmem 兼容版"
+            meta_desc: "Same as the normal A825 iQOO Z10 Turbo Pro build, but forces TU_DEBUG=sysmem on Adreno 825 for games that glitch on the default tiled path. Slower fallback. Experimental, not tested on hardware."
+            extra_script: "patches/a825_entry.py:patches/a8xx_shared_mem.py:patches/a8xx_no_double_threadsize.py:patches/a850.py:patches/one/malu.py:patches/a8xx/kgsl_bo_reuse.py:patches/a825_iqoo_z10turbopro.py:patches/a825_sysmem_default.py"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Dependencies
+        run: |
+          { grep -rl packages.microsoft.com /etc/apt/sources.list.d/ 2>/dev/null || true; } | xargs -r sudo rm -f
+          if [ -f .github/scripts/apt_sources_repair.sh ]; then bash .github/scripts/apt_sources_repair.sh; fi
+          sudo apt-get update || { sleep 15; sudo apt-get update; }
+          sudo apt-get install -y ninja-build patchelf unzip flex bison git perl python3-pip glslang-tools curl zip patch ccache
+          pip3 install --break-system-packages meson==1.12.1 mako
+
+      - name: Build
+        env:
+          MESA_COMMIT: ${{ inputs.mesa_commit }}
+          EXTRA_PATCH: patches/a8xx_gen8.patch
+          EXTRA_SCRIPT: ${{ matrix.extra_script }}
+        run: |
+          chmod +x build_turnip.sh
+          export BUILD_VERSION="a825-r1"
+          export META_NAME="turnip-a825-iqoo-build"
+          export META_DESC="A825 custom build placeholder"
+          ./build_turnip.sh
+
+      - name: Finalize ZIP
+        env:
+          OUT_ZIP: ${{ matrix.out_zip }}
+          META_NAME: ${{ matrix.meta_name }}
+          META_DESC: ${{ matrix.meta_desc }}
+          MESA_COMMIT: ${{ inputs.mesa_commit }}
+          EXTRA_SCRIPT: ${{ matrix.extra_script }}
+        run: |
+          SRC=$(ls turnip_workdir/mesa-turnip-*.zip | head -1)
+          python3 - "$SRC" "turnip_workdir/${OUT_ZIP}" <<'PY'
+          import json, os, shutil, subprocess, sys, tempfile
+          src, out = sys.argv[1], sys.argv[2]
+          with tempfile.TemporaryDirectory() as td:
+              subprocess.run(["unzip", "-q", src, "-d", td], check=True)
+              p = os.path.join(td, "meta.json")
+              m = json.load(open(p))
+              m["name"] = os.environ["META_NAME"]
+              m["description"] = os.environ["META_DESC"]
+              m["author"] = "The412Banner / whitebelyash / qingfengOfficial (A825 iQOO adaptation)"
+              m["packageVersion"] = "1"
+              json.dump(m, open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+              with open(out, "wb") as f:
+                  subprocess.run(["zip", "-q", "-", "meta.json", "libvulkan_freedreno.so"], cwd=td, stdout=f, check=True)
+          print("wrote", out, os.path.getsize(out), "bytes")
+          PY
+          python3 - <<'PY'
+          import json, os
+          json.dump({"mesa_commit": os.environ["MESA_COMMIT"],
+                     "extra_patch": "patches/a8xx_gen8.patch",
+                     "extra_script": os.environ["EXTRA_SCRIPT"]},
+                    open("build-report.json", "w"))
+          PY
+          python3 .github/scripts/verify_driver_zip.py --kind android \
+            --zip "turnip_workdir/${OUT_ZIP}" --variant a8xx \
+            --expect-name "$META_NAME" --expect-package-version 1 \
+            --build-report build-report.json --report "report-${OUT_ZIP}.json"
+
+      - name: Show customization markers
+        run: |
+          mkdir -p check && cd check
+          unzip -q "../turnip_workdir/${{ matrix.out_zip }}"
+          echo "--- A825 device table / shared mem / pipeline gate strings ---"
+          strings -a libvulkan_freedreno.so | grep -c "Adreno (TM) 825" || true
+          python3 - <<'PY'
+          data = open("libvulkan_freedreno.so", "rb").read()
+          for s in [b"Adreno (TM) 825", b"deck_emu"]:
+              print(s.decode(), "present" if s in data else "MISSING")
+          PY
+
+      - name: Upload driver ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: turnip-${{ matrix.variant }}
+          path: turnip_workdir/${{ matrix.out_zip }}
+          if-no-files-found: error
+
+      - name: Upload verification report
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: report-${{ matrix.variant }}
+          path: report-${{ matrix.out_zip }}.json
+          if-no-files-found: error
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: failure-${{ matrix.variant }}
+          path: |
+            turnip_workdir/*.log
+          if-no-files-found: ignore
