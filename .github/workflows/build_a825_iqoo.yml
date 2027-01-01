@@ -64,9 +64,7 @@ jobs:
           chmod +x build_turnip.sh
           if [ "${PERF_BUILD:-0}" = "1" ]; then
             echo "PERF_BUILD=1: adding -O3 -fno-plt -flto=thin (ThinLTO)"
-            sed -i 's/export LDFLAGS="-fuse-ld=lld"/export LDFLAGS="-fuse-ld=lld -flto=thin"/' build_turnip.sh
-            sed -i 's/export CFLAGS="-D__ANDROID__/export CFLAGS="-D__ANDROID__ -O3 -fno-plt -flto=thin/' build_turnip.sh
-            sed -i 's/export CXXFLAGS="-D__ANDROID__/export CXXFLAGS="-D__ANDROID__ -O3 -fno-plt -flto=thin/' build_turnip.sh
+            python3 patches/patch_perf_build.py build_turnip.sh
           fi
           grep -n "flto=thin" build_turnip.sh || true
           export BUILD_VERSION="a825-r1"
