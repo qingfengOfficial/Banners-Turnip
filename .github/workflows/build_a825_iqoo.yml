@@ -52,6 +52,12 @@ jobs:
             meta_desc: "A825 iQOO Z10 Turbo Pro performance build: standard A825 fixes + O3 + ThinLTO + -fno-plt AND the KGSL GPU max-clock constraint (KGSL_CONTEXT_PWR_CONSTRAINT + KGSL_PROP_PWR_CONSTRAINT=PWR_MAX). Targets both driver CPU overhead and the GPU staying at minimum clock during Edge window dragging / list scrolling on host-DCVS Android 16 kernels. Experimental: higher power draw, heat, and battery use."
             perf_build: "1"
             extra_script: "patches/a825_entry.py:patches/a8xx_shared_mem.py:patches/a8xx_no_double_threadsize.py:patches/a850.py:patches/one/malu.py:patches/a8xx/kgsl_bo_reuse.py:patches/a825_iqoo_z10turbopro.py:patches/a825_kgsl_pwrmax.py"
+          - variant: a825-iqoo-perf-pwr85
+            out_zip: Turnip-A825-iQOO-Z10TURBOPRO-Perf-PWR85-r1.zip
+            meta_name: "Turnip A825 · iQOO Z10 Turbo Pro · 85% 频控 + ThinLTO 实验版"
+            meta_desc: "A825 iQOO Z10 Turbo Pro performance build with O3 + ThinLTO + -fno-plt and an 85% KGSL GPU frequency-floor constraint (KGSL_CONTEXT_PWR_CONSTRAINT + KGSL_PROP_PWR_CONSTRAINT with PWR_PERC level 85 instead of PWR_MAX=100%). Aims to keep sustained GPU clocks above minimum without the fast thermal/power throttling of full PWR_MAX seen in the v4.11 loop-stability run. Experimental: higher power draw than stock; kernel may reject the percentage and log a825_kgsl_pwr85 failure."
+            perf_build: "1"
+            extra_script: "patches/a825_entry.py:patches/a8xx_shared_mem.py:patches/a8xx_no_double_threadsize.py:patches/a850.py:patches/one/malu.py:patches/a8xx/kgsl_bo_reuse.py:patches/a825_iqoo_z10turbopro.py:patches/a825_kgsl_pwr85.py"
 
     steps:
       - name: Checkout
@@ -130,6 +136,8 @@ jobs:
           strings -a libvulkan_freedreno.so | grep -c "Adreno (TM) 825" || true
           echo "--- a825_kgsl_pwrmax marker (0 for non-pwrmax variants) ---"
           strings -a libvulkan_freedreno.so | grep -c "a825_kgsl_pwrmax" || true
+          echo "--- a825_kgsl_pwr85 marker (0 for non-pwr85 variants) ---"
+          strings -a libvulkan_freedreno.so | grep -c "a825_kgsl_pwr85" || true
           python3 - <<'PY'
           data = open("libvulkan_freedreno.so", "rb").read()
           for s in [b"Adreno (TM) 825", b"deck_emu"]:
