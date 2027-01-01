@@ -64,6 +64,12 @@ jobs:
             meta_desc: "A825 iQOO Z10 Turbo Pro performance build with O3 + ThinLTO + -fno-plt, an 85% KGSL PWR_PERC GPU frequency floor (KGSL_CONTEXT_PWR_CONSTRAINT + KGSL_PROP_PWR_CONSTRAINT, level 85) AND KGSL_CONTEXT_PRIORITY=8 on the Turnip draw context to reduce Android scheduling latency during Edge window dragging / list scrolling. Falls back safely if the kernel rejects the PWR flag or priority bits. Experimental: higher power draw; log prefix a825_kgsl_pwr85_prio."
             perf_build: "1"
             extra_script: "patches/a825_entry.py:patches/a8xx_shared_mem.py:patches/a8xx_no_double_threadsize.py:patches/a850.py:patches/one/malu.py:patches/a8xx/kgsl_bo_reuse.py:patches/a825_iqoo_z10turbopro.py:patches/a825_kgsl_pwr85_prio.py"
+          - variant: a825-iqoo-perf-maxall
+            out_zip: Turnip-A825-iQOO-Z10TURBOPRO-Perf-MAXALL-r1.zip
+            meta_name: "Turnip A825 · iQOO Z10 Turbo Pro · 满频 + 高优先级 + 并发分箱 + ThinLTO 全解锁性能版"
+            meta_desc: "A825 iQOO Z10 Turbo Pro MAX performance build: O3 + ThinLTO + -fno-plt, KGSL_CONTEXT_PWR_CONSTRAINT + KGSL_PROP_PWR_CONSTRAINT=KGSL_CONSTRAINT_PWR_MAX (100% GPU max-clock constraint) AND KGSL_CONTEXT_PRIORITY=8 on the Turnip draw context, plus forced concurrent binning (Mesa tu_allow_concurrent_binning=true). Falls back safely if the kernel rejects the PWR flag or priority bits; logs use prefix a825_kgsl_pwrmax_prio. Experimental: highest heat/power draw; Android kernel thermal throttling still applies. Concurrent binning may regress some games or show artifacts."
+            perf_build: "1"
+            extra_script: "patches/a825_entry.py:patches/a8xx_shared_mem.py:patches/a8xx_no_double_threadsize.py:patches/a850.py:patches/one/malu.py:patches/a8xx/kgsl_bo_reuse.py:patches/a825_iqoo_z10turbopro.py:patches/a825_kgsl_pwrmax_prio.py:patches/a825_perf_cb.py"
 
     steps:
       - name: Checkout
@@ -146,6 +152,8 @@ jobs:
           strings -a libvulkan_freedreno.so | grep -c "a825_kgsl_pwr85" || true
           echo "--- a825_kgsl_pwr85_prio marker (0 for non-prio variants) ---"
           strings -a libvulkan_freedreno.so | grep -c "a825_kgsl_pwr85_prio" || true
+          echo "--- a825_kgsl_pwrmax_prio marker (0 for non-maxall variants) ---"
+          strings -a libvulkan_freedreno.so | grep -c "a825_kgsl_pwrmax_prio" || true
           python3 - <<'PY'
           data = open("libvulkan_freedreno.so", "rb").read()
           for s in [b"Adreno (TM) 825", b"deck_emu"]:
