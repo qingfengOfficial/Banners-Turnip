@@ -133,12 +133,12 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 | :--- | :--- |
 | **Mesa version** | 27.0.0 |
 | **Vulkan version** | Vulkan 1.4.370 |
-| **Commit** | [`40b9935`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/40b9935220e9c38880d6528a5e3f8e270a573c95) |
+| **Commit** | [`c6a080d`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/c6a080ddd9ec2ab096cc7ead97fe4dca7eb892e6) |
 | **Commit date** | 2026-12-31 |
-| **Commit title** | brw: Synchronize DPAS before writing cr0 |
-| **Build date** | 20261231 |
+| **Commit title** | jay: Fix jay_is_null() for collect defs |
+| **Build date** | 20270101 |
 | **Downloads** | X11 / AdrenoTools: 5 ZIPs · Bannerlator Wayland: 5 ZIPs · Linux runtime: 5 ZIPs |
-| **Release** | [v27.0.0-20261231](https://github.com/qingfengOfficial/Banners-Turnip/releases/tag/v27.0.0-20261231) |
+| **Release** | [v27.0.0-20270101](https://github.com/qingfengOfficial/Banners-Turnip/releases/tag/v27.0.0-20270101) |
 <!-- LATEST_BUILD_END -->
 
 ---
@@ -148,6 +148,7 @@ The A8xx recipe above plus the A722 entry, in one driver that runs on every Adre
 <!-- RECENT_BUILDS_START -->
 | Tag | Date | Commit | Description | Vulkan |
 | :--- | :--- | :--- | :--- | :--- |
+| [v27.0.0-20270101](https://github.com/qingfengOfficial/Banners-Turnip/releases/tag/v27.0.0-20270101) | 2027-01-01 | [`c6a080d`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/c6a080ddd9ec2ab096cc7ead97fe4dca7eb892e6) | jay: Fix jay_is_null() for collect defs | Vulkan 1.4.370 |
 | [v27.0.0-20261231](https://github.com/qingfengOfficial/Banners-Turnip/releases/tag/v27.0.0-20261231) | 2026-12-31 | [`40b9935`](https://gitlab.freedesktop.org/mesa/mesa/-/commit/40b9935220e9c38880d6528a5e3f8e270a573c95) | brw: Synchronize DPAS before writing cr0 | Vulkan 1.4.370 |
 <!-- RECENT_BUILDS_END -->
 
