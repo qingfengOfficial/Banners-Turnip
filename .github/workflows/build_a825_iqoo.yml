@@ -29,6 +29,18 @@ jobs:
             meta_name: "Turnip A825 · iQOO Z10 Turbo Pro · Sysmem 兼容版"
             meta_desc: "Same as the normal A825 iQOO Z10 Turbo Pro build, but forces TU_DEBUG=sysmem on Adreno 825 for games that glitch on the default tiled path. Slower fallback. Experimental, not tested on hardware."
             extra_script: "patches/a825_entry.py:patches/a8xx_shared_mem.py:patches/a8xx_no_double_threadsize.py:patches/a850.py:patches/one/malu.py:patches/a8xx/kgsl_bo_reuse.py:patches/a825_iqoo_z10turbopro.py:patches/a825_sysmem_default.py"
+          - variant: a825-iqoo-perf
+            out_zip: Turnip-A825-iQOO-Z10TURBOPRO-Perf-r1.zip
+            meta_name: "Turnip A825 · iQOO Z10 Turbo Pro · 流畅性能版 (ThinLTO)"
+            meta_desc: "A825 iQOO Z10 Turbo Pro build for PocketNT desktop/Edge window redraw smoothness: same A825 32 KiB / exact chip id / dual chip-id gate as the standard build, compiled with O3 + ThinLTO + -fno-plt for lower driver CPU overhead. Experimental, not tested on hardware."
+            perf_build: "1"
+            extra_script: "patches/a825_entry.py:patches/a8xx_shared_mem.py:patches/a8xx_no_double_threadsize.py:patches/a850.py:patches/one/malu.py:patches/a8xx/kgsl_bo_reuse.py:patches/a825_iqoo_z10turbopro.py"
+          - variant: a825-iqoo-perf-cb
+            out_zip: Turnip-A825-iQOO-Z10TURBOPRO-Perf-CB-r1.zip
+            meta_name: "Turnip A825 · iQOO Z10 Turbo Pro · 流畅性能版 + 并发分箱"
+            meta_desc: "A825 iQOO Z10 Turbo Pro performance build with O3 + ThinLTO + -fno-plt AND forced concurrent binning (Mesa tu_allow_concurrent_binning=true) for browser/compositor full-window redraw workloads. More experimental than the ThinLTO-only build; may regress some games or show artifacts."
+            perf_build: "1"
+            extra_script: "patches/a825_entry.py:patches/a8xx_shared_mem.py:patches/a8xx_no_double_threadsize.py:patches/a850.py:patches/one/malu.py:patches/a8xx/kgsl_bo_reuse.py:patches/a825_iqoo_z10turbopro.py:patches/a825_perf_cb.py"
 
     steps:
       - name: Checkout
@@ -47,8 +59,16 @@ jobs:
           MESA_COMMIT: ${{ inputs.mesa_commit }}
           EXTRA_PATCH: patches/a8xx_gen8.patch
           EXTRA_SCRIPT: ${{ matrix.extra_script }}
+          PERF_BUILD: ${{ matrix.perf_build }}
         run: |
           chmod +x build_turnip.sh
+          if [ "${PERF_BUILD:-0}" = "1" ]; then
+            echo "PERF_BUILD=1: adding -O3 -fno-plt -flto=thin (ThinLTO)"
+            sed -i 's/export LDFLAGS="-fuse-ld=lld"/export LDFLAGS="-fuse-ld=lld -flto=thin"/' build_turnip.sh
+            sed -i 's/export CFLAGS="-D__ANDROID__/export CFLAGS="-D__ANDROID__ -O3 -fno-plt -flto=thin/' build_turnip.sh
+            sed -i 's/export CXXFLAGS="-D__ANDROID__/export CXXFLAGS="-D__ANDROID__ -O3 -fno-plt -flto=thin/' build_turnip.sh
+          fi
+          grep -n "flto=thin" build_turnip.sh || true
           export BUILD_VERSION="a825-r1"
           export META_NAME="turnip-a825-iqoo-build"
           export META_DESC="A825 custom build placeholder"
@@ -61,6 +81,7 @@ jobs:
           META_DESC: ${{ matrix.meta_desc }}
           MESA_COMMIT: ${{ inputs.mesa_commit }}
           EXTRA_SCRIPT: ${{ matrix.extra_script }}
+          PERF_BUILD: ${{ matrix.perf_build }}
         run: |
           SRC=$(ls turnip_workdir/mesa-turnip-*.zip | head -1)
           python3 - "$SRC" "turnip_workdir/${OUT_ZIP}" <<'PY'
@@ -83,7 +104,8 @@ jobs:
           import json, os
           json.dump({"mesa_commit": os.environ["MESA_COMMIT"],
                      "extra_patch": "patches/a8xx_gen8.patch",
-                     "extra_script": os.environ["EXTRA_SCRIPT"]},
+                     "extra_script": os.environ["EXTRA_SCRIPT"],
+                     "perf_build": os.environ.get("PERF_BUILD", "")},
                     open("build-report.json", "w"))
           PY
           python3 .github/scripts/verify_driver_zip.py --kind android \
